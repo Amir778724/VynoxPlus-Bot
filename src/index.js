@@ -18,18 +18,62 @@ const DAILY_MESSAGES = [
   "✨ امروز رو قشنگ بساز؛ باقی مسیر رو با انرژی برو 💜"
 ];
 
-const PRICE_MESSAGE = `💜 <b>لیست بسته‌های VYNOX PLUS</b> 💜
+function priceMessage(unitPrice = BASE_PRICE_PER_GB) {
+  const lines = DATA_PACKAGES.map(gb => `🟣 <b>${gb} گیگابایت</b> | ${(gb * unitPrice).toLocaleString("fa-IR")} تومان`);
+  return `💜 <b>لیست بسته‌های VYNOX PLUS</b> 💜\n\n${lines.join("\n")}\n\n💜 برای سفارش از راه ارتباطی درج‌شده در کانال پیام بدهید.\n🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
+}
 
-🟣 <b>۵ گیگابایت</b>  |  ۴۰٬۰۰۰ تومان
-🟣 <b>۱۰ گیگابایت</b> |  ۸۰٬۰۰۰ تومان
-🟣 <b>۱۵ گیگابایت</b> | ۱۲۰٬۰۰۰ تومان
-🟣 <b>۲۰ گیگابایت</b> | ۱۶۰٬۰۰۰ تومان
-🟣 <b>۳۰ گیگابایت</b> | ۲۴۰٬۰۰۰ تومان
-🟣 <b>۴۰ گیگابایت</b> | ۳۲۰٬۰۰۰ تومان
-🟣 <b>۵۰ گیگابایت</b> | ۴۰۰٬۰۰۰ تومان
+const PRICE_STATE_KEY = "current-price-per-gb";
+const PRICE_FLOOR_PER_GB = COST_PER_GB + MIN_PROFIT_PER_GB;
+const COMPETITOR_SEARCHES = ["خرید VPN حجمی قیمت گیگابایت تومان", "فروش فیلترشکن حجمی 10 گیگ قیمت تومان", "خرید کانفیگ حجم 5 گیگ 20 گیگ تومان"];
 
-💜 برای سفارش از راه ارتباطی درج‌شده در کانال پیام بدهید.
-🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
+function normalizeDigits(value) {
+  return String(value).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+}
+
+function extractMarketSamples(xml) {
+  const results = new Map();
+  for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const item = match[1];
+    const title = (item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/<[^>]+>/g, " ");
+    const desc = (item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] || "").replace(/<[^>]+>/g, " ");
+    const link = (item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "").trim();
+    const text = normalizeDigits(title + " " + desc).replace(/&amp;/g, "&");
+    const gb = Number(text.match(/(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)/i)?.[1]);
+    const p = text.match(/(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(?:تومان|تومن)/i);
+    const k = text.match(/(\d{1,3})\s*هزار\s*تومان/i);
+    const price = p ? Number(p[1].replace(/[,،.]/g, "")) : k ? Number(k[1]) * 1000 : 0;
+    if (!gb || gb < 2 || gb > 500 || !price) continue;
+    const unit = price / gb;
+    if (unit < 1000 || unit > 100000) continue;
+    try { const host = new URL(link).hostname.replace(/^www\./, ""); if (host && !results.has(host)) results.set(host, unit); } catch {}
+  }
+  return [...results.entries()].map(([domain, unit]) => ({domain, unit}));
+}
+
+async function scanCompetitorPrices(env) {
+  const found = new Map();
+  for (const q of COMPETITOR_SEARCHES) {
+    try {
+      const res = await fetch("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(q), {headers:{"user-agent":"Mozilla/5.0"}});
+      if (res.ok) for (const x of extractMarketSamples(await res.text())) if (!found.has(x.domain)) found.set(x.domain, x.unit);
+    } catch {}
+  }
+  const samples = [...found.values()];
+  if (samples.length < 3) return {updated:false,count:samples.length,reason:"کمتر از ۳ منبع مستقل با قیمت قابل‌استخراج پیدا شد."};
+  samples.sort((x,y)=>x-y);
+  const mid = Math.floor(samples.length/2);
+  const median = samples.length % 2 ? samples[mid] : (samples[mid-1]+samples[mid])/2;
+  const current = Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB;
+  const target = median * 0.975;
+  const bounded = Math.min(current*1.05, Math.max(current*0.95, target));
+  const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
+  await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
+  await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),count:samples.length,median,previous:current,next}));
+  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next};
+}
+
+async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
 const COST_PER_GB = 5000;
 const MIN_PROFIT_PER_GB = 1000;
@@ -67,12 +111,12 @@ function getOccasionToday() {
   return occasions.find(item => item.active) || null;
 }
 
-function occasionPromotion() {
+function occasionPromotion(unitPrice = BASE_PRICE_PER_GB) {
   const occasion = getOccasionToday();
   if (!occasion) return null;
   const discountPercent = 10;
   const lines = DATA_PACKAGES.map(gb => {
-    const regular = gb * BASE_PRICE_PER_GB;
+    const regular = gb * unitPrice;
     const minimumSafe = gb * (COST_PER_GB + MIN_PROFIT_PER_GB);
     const discounted = Math.max(minimumSafe, Math.round((regular * (1 - discountPercent / 100)) / 1000) * 1000);
     return `🟣 <b>${gb} گیگ</b> | <s>${regular.toLocaleString("fa-IR")}</s>  <b>${discounted.toLocaleString("fa-IR")} تومان</b>`;
@@ -86,10 +130,10 @@ ${lines.join("\n")}
 💜 این پیشنهاد با حفظ کیفیت و پشتیبانی VynoxPlus ارائه شده است.`;
 }
 
-function morningMessage() {
+function morningMessage(unitPrice = BASE_PRICE_PER_GB) {
   const day = Math.floor(Date.now() / 86400000);
   const daily = DAILY_MESSAGES[((day % DAILY_MESSAGES.length) + DAILY_MESSAGES.length) % DAILY_MESSAGES.length];
-  const promo = occasionPromotion();
+  const promo = occasionPromotion(unitPrice);
   return `💜 <b>VYNOX PLUS</b> 💜
 
 🌷 <b>صبح بخیر!</b>
@@ -99,10 +143,7 @@ ${daily}
 ${promo ? promo + "\n\n" : ""}🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
 }
 
-function eveningMessage() {
-  const promo = occasionPromotion();
-  return promo ? PRICE_MESSAGE + "\n\n" + promo : PRICE_MESSAGE;
-}
+function eveningMessage(unitPrice = BASE_PRICE_PER_GB) { const prices = priceMessage(unitPrice); const promo = occasionPromotion(unitPrice); return promo ? prices + "\n\n" + promo : prices; }
 
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
@@ -178,7 +219,7 @@ async function handleTelegramUpdate(request, env) {
       await sendChannel(env, morningMessage());
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ پیام صبح در کانال منتشر شد." });
     } else if (command === "/prices") {
-      await sendChannel(env, eveningMessage(env));
+      await sendChannel(env, eveningMessage(await currentUnitPrice(env)));
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." });
     } else if (command === "/post") {
             const post = text.replace(/^\/post(?:\s+|$)/i, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -264,11 +305,14 @@ export default {
   },
 
   async scheduled(controller, env) {
-    const message = controller.cron === MORNING_CRON
-      ? morningMessage()
-      : controller.cron === EVENING_CRON
-        ? eveningMessage(env)
-        : null;
+    let message = null;
+    if (controller.cron === MORNING_CRON) message = morningMessage(await currentUnitPrice(env));
+    else if (controller.cron === EVENING_CRON) {
+      const scan = await scanCompetitorPrices(env);
+      const unit = await currentUnitPrice(env);
+      message = eveningMessage(unit);
+      if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان`});
+    }
     if (!message) throw new Error(`Unexpected cron expression: ${controller.cron}`);
     await sendChannel(env, message);
   }
