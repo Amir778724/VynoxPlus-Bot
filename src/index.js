@@ -138,7 +138,7 @@ async function handleTelegramUpdate(request, env) {
       await sendChannel(env, eveningMessage(env));
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." });
     } else if (command === "/post") {
-      const post = text.replace(/^\/post(?:\s+|$)/i, "").trim();
+      const post = text.replace(/^\\/post(?:\\s+|$)/i, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       if (!post) {
         await telegram(env, "sendMessage", { chat_id: chatId, text: "متن پیام را بعد از دستور بنویس. نمونه:\n/post سلام، سفارش‌گیری آغاز شد." });
       } else {
