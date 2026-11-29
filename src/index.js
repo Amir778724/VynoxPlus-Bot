@@ -83,7 +83,7 @@ function extractSamplesFromPage(raw, url) {
     else if (price < 10000) continue;
     if (gb < 2 || gb > 500 || price < 10000 || price > 100000000) continue;
     const unit = price / gb;
-    if (unit < 1000 || unit > 100000) continue;
+    if (unit < PRICE_FLOOR_PER_GB || unit > 100000) continue;
     matches.push({gb, price, unit});
   }
   let domain;
