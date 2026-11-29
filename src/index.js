@@ -290,7 +290,7 @@ async function handleTelegramUpdate(request, env) {
       const market = scan.updated
         ? `\n\n📊 پایش بازار: ${scan.count} منبع | میانه هر گیگ: ${scan.median.toLocaleString("fa-IR")} تومان | قیمت جدید هر گیگ: ${scan.next.toLocaleString("fa-IR")} تومان`
         : `\n\n⚠️ قیمت تغییر نکرد: ${scan.reason || "قیمت فعلی در محدوده امن است."}`;
-      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." + market + "\\n\\n🔎 منابع بررسی‌شده:\\n" + (scan.diagnostics || "گزارشی ثبت نشد") + (scan.identified ? "\\n\\n📌 منابع دارای قیمت استخراج‌شده:\\n" + scan.identified : "") });
+      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." + market + "\n\n🔎 منابع بررسی‌شده:\n" + (scan.diagnostics || "گزارشی ثبت نشد") + (scan.identified ? "\n\n📌 منابع دارای قیمت استخراج‌شده:\n" + scan.identified : "") });
     } else if (command === "/post") {
             const post = text.replace(/^\/post(?:\s+|$)/i, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       if (!post) {
