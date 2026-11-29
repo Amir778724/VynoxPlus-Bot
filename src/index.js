@@ -44,7 +44,7 @@ function extractMarketSamples(xml) {
     const price = p ? Number(p[1].replace(/[,،.]/g, "")) : k ? Number(k[1]) * 1000 : 0;
     if (!gb || gb < 2 || gb > 500 || !price) continue;
     const unit = price / gb;
-    if (unit < 1000 || unit > 100000) continue;
+    if (unit < PRICE_FLOOR_PER_GB || unit > 100000) continue;
     try { const host = new URL(link).hostname.replace(/^www\./, ""); if (host && !results.has(host)) results.set(host, unit); } catch {}
   }
   return [...results.entries()].map(([domain, unit]) => ({domain, unit}));
