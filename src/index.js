@@ -237,15 +237,21 @@ function occasionPromotion(unitPrice = BASE_PRICE_PER_GB, forcedOccasion = null)
     const regular = gb * unitPrice;
     const minimumSafe = gb * PRICE_FLOOR_PER_GB;
     const discounted = Math.max(minimumSafe, Math.round(regular * (1 - discountPercent / 100)));
-    return `🟣 <b>${gb} گیگ</b> | <s>${regular.toLocaleString("fa-IR")}</s>  <b>${discounted.toLocaleString("fa-IR")} تومان</b>`;
+    return `▫️ <b>${gb} گیگابایت</b>  |  <s>${regular.toLocaleString("fa-IR")}</s>  <b>${discounted.toLocaleString("fa-IR")} تومان</b>`;
   });
-  return `💜 <b>جشنواره ${occasion.name} در VYNOX PLUS</b> 💜
-✨ به مناسبت ${occasion.name}، تمام بسته‌ها با <b>${discountPercent}٪ تخفیف</b> ارائه می‌شوند.
+  return `💜✨ <b>جشنواره ویژه VYNOX PLUS</b> ✨💜
 
-${lines.join("\n")}
+🎉 به مناسبت <b>${occasion.name}</b>، یک هدیه ویژه برای همراهانمون داریم!
 
-⏳ <b>اعتبار تخفیف: فقط تا پایان امروز به وقت ایران</b>
-💜 این پیشنهاد با حفظ کیفیت و پشتیبانی VynoxPlus ارائه شده است.`;
+🏷️ <b>۱۰٪ تخفیف روی بسته‌های منتخب</b>
+━━━━━━━━━━━━━━
+${lines.join("\\n")}
+━━━━━━━━━━━━━━
+
+⏰ <b>فقط تا پایان امروز</b> به وقت ایران فرصت استفاده از این تخفیف رو داری.
+
+💌 برای سفارش و دریافت راهنمایی، همین حالا پیام بده.
+🟣 <b>VYNOX PLUS</b> | همراه روزهای آنلاین شما 💜`;
 }
 
 async function notifyOccasionPreview(env) {
