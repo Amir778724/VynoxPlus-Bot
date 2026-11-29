@@ -58,13 +58,13 @@ const PUBLIC_MARKET_SOURCES = [
 ];
 
 function decodeMarketText(value) {
-  return normalizeDigits(String(value).replace(/<script[\\s\\S]*?<\\/script>/gi, " ").replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\\s+/g, " "));
+  return normalizeDigits(String(value).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " "));
 }
 
 function extractSamplesFromPage(raw, url) {
   const text = decodeMarketText(raw);
   const matches = [];
-  const pattern = /(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)\\s*(?:[|｜–—-]|.{0,30}?)(\\d{1,3}(?:[,،.]\\d{3})+|\\d{1,3})\\s*(هزار\\s*)?(?:تومان|تومن)/gi;
+  const pattern = /(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)\s*(?:[|｜–—-]|.{0,30}?)(\d{1,3}(?:[,،.]\d{3})+|\d{1,3})\s*(هزار\s*)?(?:تومان|تومن)/gi;
   for (const m of text.matchAll(pattern)) {
     const gb = Number(m[1]);
     let price = Number(m[2].replace(/[,،.]/g, ""));
