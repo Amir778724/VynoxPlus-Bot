@@ -123,7 +123,7 @@ async function scanCompetitorPrices(env) {
     }
   }
   const samples = [...found.values()];
-  const diagnosticText = diagnostics.map(x => `${new URL(x.url === "Bing RSS" ? "https://www.bing.com" : x.url).hostname}: ${x.status || "خطا"} / ${x.samples} قیمت / ${x.note}`).join("\n");
+  const diagnosticText = diagnostics.map((x, i) => `${i+1}. ${x.label || marketSourceName(x.url)} — ${x.status || "خطا"} | ${x.samples} مورد | ${x.note}`).join("\n");
   if (samples.length < 3) return {updated:false,count:samples.length,diagnostics:diagnosticText,reason:"کمتر از ۳ منبع مستقل با قیمت قابل‌استخراج پیدا شد."};
   const sorted = samples.map(x=>x.unit).sort((a,b)=>a-b);
   const mid = Math.floor(sorted.length/2);
@@ -134,7 +134,8 @@ async function scanCompetitorPrices(env) {
   const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
   await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
   await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,diagnostics,median,previous:current,next}));
-  const identified = samples.map((x, i) => `${i+1}. ${x.domain.startsWith("t.me/") ? "@" + x.domain.split("/").pop() : x.domain} — حدود ${Math.round(x.unit).toLocaleString("fa-IR")} تومان/گیگ`).join("\\n");\n  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText,identified};
+  const identified = samples.map((x, i) => `${i+1}. ${x.domain.startsWith("t.me/") ? "@" + x.domain.split("/").pop() : x.domain} — حدود ${Math.round(x.unit).toLocaleString("fa-IR")} تومان/گیگ`).join("\n");
+  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText,identified};
 }
 async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
