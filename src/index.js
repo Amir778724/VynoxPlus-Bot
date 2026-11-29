@@ -32,19 +32,19 @@ function normalizeDigits(value) {
 
 function decodeMarketText(value) {
   return normalizeDigits(String(value)
-    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-    .replace(/\\s+/g, " "));
+    .replace(/\s+/g, " "));
 }
 
 function marketVendorKey(url) {
   try {
     const u = new URL(url);
-    const host = u.hostname.toLowerCase().replace(/^www\\./, "");
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
     if (host === "t.me") {
       const channel = u.pathname.split("/").filter(Boolean).filter(x => x !== "s")[0] || "";
       return channel ? "t.me/" + channel.toLowerCase() : host;
@@ -67,19 +67,19 @@ function extractPriceSamples(text) {
     samples.push({gb, price, unit});
   };
 
-  const volumeFirst = /(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)\\s*(?:[:：=|｜–—-]\\s*|.{0,35}?)(\\d{1,3}(?:[,،.]\\d{3})+|\\d{1,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن|ت)/gi;
+  const volumeFirst = /(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)\s*(?:[:：=|｜–—-]\s*|.{0,35}?)(\d{1,3}(?:[,،.]\d{3})+|\d{1,8})\s*(هزار\s*|k\s*)?(?:تومان|تومن|ت)/gi;
   for (const m of clean.matchAll(volumeFirst)) {
     const start = Math.max(0, m.index - 45), end = Math.min(clean.length, m.index + m[0].length + 45);
     add(Number(m[1]), m[2], Boolean(m[3]), clean.slice(start, end));
   }
 
-  const priceFirst = /(\\d{1,3}(?:[,،.]\\d{3})+|\\d{4,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن)\\s*(?:[|｜:،,؛;–—-]\\s*|.{0,30}?)(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)/gi;
+  const priceFirst = /(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(هزار\s*|k\s*)?(?:تومان|تومن)\s*(?:[|｜:،,؛;–—-]\s*|.{0,30}?)(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)/gi;
   for (const m of clean.matchAll(priceFirst)) {
     const start = Math.max(0, m.index - 45), end = Math.min(clean.length, m.index + m[0].length + 45);
     add(Number(m[3]), m[1], Boolean(m[2]), clean.slice(start, end));
   }
 
-  const perGb = /(?:هر\\s*)?گیگ(?:ابایت)?\\s*(?:[:：=|｜–—-]\\s*)?(\\d{1,3}(?:[,،.]\\d{3})+|\\d{4,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن)/gi;
+  const perGb = /(?:هر\s*)?گیگ(?:ابایت)?\s*(?:[:：=|｜–—-]\s*)?(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(هزار\s*|k\s*)?(?:تومان|تومن)/gi;
   for (const m of clean.matchAll(perGb)) {
     const start = Math.max(0, m.index - 35), end = Math.min(clean.length, m.index + m[0].length + 35);
     const context = clean.slice(start, end);
@@ -92,11 +92,11 @@ function extractPriceSamples(text) {
 
 function extractMarketSamples(xml) {
   const results = new Map();
-  for (const match of String(xml).matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
+  for (const match of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
     const item = match[1];
-    const title = item.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
-    const desc = item.match(/<description>([\\s\\S]*?)<\\/description>/i)?.[1] || "";
-    const link = decodeMarketText(item.match(/<link>([\\s\\S]*?)<\\/link>/i)?.[1] || "").trim();
+    const title = item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "";
+    const desc = item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] || "";
+    const link = decodeMarketText(item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "").trim();
     const vendor = marketVendorKey(link);
     if (!vendor || results.has(vendor)) continue;
     const samples = extractPriceSamples(title + " " + desc);
