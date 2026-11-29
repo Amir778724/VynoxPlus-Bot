@@ -219,8 +219,13 @@ async function handleTelegramUpdate(request, env) {
       await sendChannel(env, morningMessage());
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ پیام صبح در کانال منتشر شد." });
     } else if (command === "/prices") {
-      await sendChannel(env, eveningMessage(await currentUnitPrice(env)));
-      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." });
+      const scan = await scanCompetitorPrices(env);
+      const unit = await currentUnitPrice(env);
+      await sendChannel(env, eveningMessage(unit));
+      const market = scan.updated
+        ? `\n\n📊 پایش بازار: ${scan.count} منبع | میانه هر گیگ: ${scan.median.toLocaleString("fa-IR")} تومان | قیمت جدید هر گیگ: ${scan.next.toLocaleString("fa-IR")} تومان`
+        : `\n\n⚠️ قیمت تغییر نکرد: ${scan.reason || "قیمت فعلی در محدوده امن است."}`;
+      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." + market });
     } else if (command === "/post") {
             const post = text.replace(/^\/post(?:\s+|$)/i, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       if (!post) {
