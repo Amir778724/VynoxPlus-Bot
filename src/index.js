@@ -112,7 +112,7 @@ async function scanCompetitorPrices(env) {
     }
   }
   const samples = [...found.values()];
-  const diagnosticText = diagnostics.map(x => `${new URL(x.url === "Bing RSS" ? "https://www.bing.com" : x.url).hostname}: ${x.status || "خطا"} / ${x.samples} قیمت / ${x.note}`).join("\\n");
+  const diagnosticText = diagnostics.map(x => `${new URL(x.url === "Bing RSS" ? "https://www.bing.com" : x.url).hostname}: ${x.status || "خطا"} / ${x.samples} قیمت / ${x.note}`).join("\n");
   if (samples.length < 3) return {updated:false,count:samples.length,diagnostics:diagnosticText,reason:"کمتر از ۳ منبع مستقل با قیمت قابل‌استخراج پیدا شد."};
   const sorted = samples.map(x=>x.unit).sort((a,b)=>a-b);
   const mid = Math.floor(sorted.length/2);
