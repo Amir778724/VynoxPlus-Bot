@@ -274,7 +274,19 @@ ${daily}
 🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
 }
 
-function eveningMessage(unitPrice = BASE_PRICE_PER_GB) { return priceMessage(unitPrice); }
+function eveningMessage(unitPrice = BASE_PRICE_PER_GB) {
+  const weekday = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tehran", weekday:"short"}).format(new Date());
+  const posts = {
+    Sun: "🧭 <b>یک نکته برای اتصال بهتر</b>\\n\\nبرای تجربه پایدارتر، نزدیک‌ترین موقعیت سرور و کیفیت اتصال را در کنار سرعت در نظر بگیر. 💜",
+    Mon: "🛡️ <b>امنیت، اولویت ماست</b>\\n\\nکانفیگ‌ها و دسترسی‌هایت را فقط از منابع مطمئن دریافت کن و اطلاعات اتصال خودت را در اختیار دیگران نگذار. 🔐",
+    Tue: "🚀 <b>VynoxPlus همراه روزهای آنلاین تو</b>\\n\\nهدف ما تجربه‌ای ساده‌تر و مطمئن‌تر برای دسترسی و ارتباط توست. ممنون که همراه مایی! 🌌",
+    Wed: null,
+    Thu: "💬 <b>نظرت برای ما مهمه!</b>\\n\\nدوست داری در پست‌های بعدی درباره چه چیزی بیشتر بدونی؟ سرعت، امنیت یا راهنمای استفاده؟ پیشنهادت رو برامون بفرست. 🪄",
+    Fri: "🌿 <b>جمعه‌ات پر از آرامش</b>\\n\\nامیدواریم آخر هفته‌ات پر از حال خوب و لحظه‌های قشنگ باشه. کنار VynoxPlus بمون؛ خبرهای تازه در راهه. 🦋",
+    Sat: null
+  };
+  return posts[weekday] === null ? priceMessage(unitPrice) : `💜 <b>VYNOX PLUS</b> 💜\\n\\n${posts[weekday] || "✨ <b>همراهی شما، انگیزه ماست</b>\\n\\nبرای روزهای بهتر و تجربه‌ای روان‌تر، همیشه در تلاشیم. 💜"}\\n\\n🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
+}
 
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
