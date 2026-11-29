@@ -265,17 +265,16 @@ async function notifyOccasionPreview(env) {
 function morningMessage(unitPrice = BASE_PRICE_PER_GB) {
   const day = Math.floor(Date.now() / 86400000);
   const daily = DAILY_MESSAGES[((day % DAILY_MESSAGES.length) + DAILY_MESSAGES.length) % DAILY_MESSAGES.length];
-  const promo = occasionPromotion(unitPrice);
   return `💜 <b>VYNOX PLUS</b> 💜
 
 🌷 <b>صبح بخیر!</b>
 
 ${daily}
 
-${promo ? promo + "\n\n" : ""}🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
+🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
 }
 
-function eveningMessage(unitPrice = BASE_PRICE_PER_GB) { const prices = priceMessage(unitPrice); const promo = occasionPromotion(unitPrice); return promo ? prices + "\n\n" + promo : prices; }
+function eveningMessage(unitPrice = BASE_PRICE_PER_GB) { return priceMessage(unitPrice); }
 
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
