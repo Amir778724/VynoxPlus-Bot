@@ -87,7 +87,7 @@ function extractSamplesFromPage(raw, url) {
     matches.push({gb, price, unit});
   }
   let domain;
-  try { domain = new URL(url).hostname.replace(/^www\\./, ""); } catch { return []; }
+  try { const u = new URL(url); domain = u.hostname.replace(/^www\\./, ""); if (domain === "t.me") domain += "/" + u.pathname.split("/").filter(Boolean).pop(); } catch { return []; }
   if (!matches.length) return [];
   const perGb = matches.map(x => x.unit).sort((a,b)=>a-b);
   const mid = Math.floor(perGb.length/2);
@@ -134,7 +134,7 @@ async function scanCompetitorPrices(env) {
   const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
   await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
   await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,diagnostics,median,previous:current,next}));
-  const identified = samples.map((x, i) => `${i+1}. ${x.domain.startsWith("t.me") ? "@" + x.domain.split("/").pop() : x.domain} — حدود ${Math.round(x.unit).toLocaleString("fa-IR")} تومان/گیگ`).join("\\n");\n  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText,identified};
+  const identified = samples.map((x, i) => `${i+1}. ${x.domain.startsWith("t.me/") ? "@" + x.domain.split("/").pop() : x.domain} — حدود ${Math.round(x.unit).toLocaleString("fa-IR")} تومان/گیگ`).join("\\n");\n  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText,identified};
 }
 async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
