@@ -54,7 +54,14 @@ const PUBLIC_MARKET_SOURCES = [
   "https://t.me/s/azadnetproxyvpn",
   "https://t.me/s/Parmo_VPN",
   "https://telemoon.app/channel/mehxray/posts",
-  "https://tgregister.com/channel/SafePulseVPN"
+  "https://tgregister.com/channel/SafePulseVPN",
+  "https://t.me/s/MAHVAREHD",
+  "https://t.me/s/par_v2ray",
+  "https://t.me/s/takv2ray",
+  "https://t.me/s/v2rayNG_confin",
+  "https://t.me/s/gp_proxy_vpn",
+  "https://t.me/s/Natvpn",
+  "https://t.me/s/vpn_ssh_v2ray"
 ];
 
 function decodeMarketText(value) {
