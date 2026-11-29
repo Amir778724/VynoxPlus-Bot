@@ -78,6 +78,7 @@ async function sendChannel(env, text) {
   return telegram(env, "sendMessage", {
     chat_id: env.CHANNEL_ID,
     text,
+    parse_mode: "HTML",
     disable_web_page_preview: true
   });
 }
@@ -221,9 +222,9 @@ export default {
 
   async scheduled(controller, env) {
     const message = controller.cron === MORNING_CRON
-      ? MORNING_MESSAGE
+      ? morningMessage()
       : controller.cron === EVENING_CRON
-        ? PRICE_MESSAGE
+        ? eveningMessage(env)
         : null;
     if (!message) throw new Error(`Unexpected cron expression: ${controller.cron}`);
     await sendChannel(env, message);
