@@ -235,8 +235,8 @@ function occasionPromotion(unitPrice = BASE_PRICE_PER_GB, forcedOccasion = null)
   const discountPercent = 10;
   const lines = DATA_PACKAGES.map(gb => {
     const regular = gb * unitPrice;
-    const minimumSafe = gb * (COST_PER_GB + MIN_PROFIT_PER_GB);
-    const discounted = Math.max(minimumSafe, Math.round((regular * (1 - discountPercent / 100)) / 1000) * 1000);
+    const minimumSafe = gb * PRICE_FLOOR_PER_GB;
+    const discounted = Math.max(minimumSafe, Math.round(regular * (1 - discountPercent / 100)));
     return `🟣 <b>${gb} گیگ</b> | <s>${regular.toLocaleString("fa-IR")}</s>  <b>${discounted.toLocaleString("fa-IR")} تومان</b>`;
   });
   return `💜 <b>جشنواره ${occasion.name} در VYNOX PLUS</b> 💜
@@ -246,6 +246,20 @@ ${lines.join("\n")}
 
 ⏳ <b>اعتبار تخفیف: فقط تا پایان امروز به وقت ایران</b>
 💜 این پیشنهاد با حفظ کیفیت و پشتیبانی VynoxPlus ارائه شده است.`;
+}
+
+async function notifyOccasionPreview(env) {
+  const occasion = getOccasionToday();
+  if (!occasion || !env.ADMIN_CHAT_ID) return false;
+  const date = new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Tehran", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date());
+  const key = "occasion-preview:" + date;
+  if (await env.PRICE_STATE.get(key)) return false;
+  const unit = await currentUnitPrice(env);
+  const preview = occasionPromotion(unit, occasion);
+  await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:"🧪 پیش‌نمایش جشنواره مناسبتی — فقط برای مدیر؛ هنوز در کانال منتشر نشده است.\n\n" + preview + "\n\nبرای انتشار در کانال دستور /promo-approve را بفرست. برای لغو /promo-cancel را بفرست.", parse_mode:"HTML", disable_web_page_preview:true});
+  await env.PRICE_STATE.put(key, "sent");
+  await env.PRICE_STATE.put("pending-occasion-promo", JSON.stringify({date, name:occasion.name, unitPrice:unit}));
+  return true;
 }
 
 function morningMessage(unitPrice = BASE_PRICE_PER_GB) {
@@ -321,7 +335,7 @@ async function handleTelegramUpdate(request, env) {
     return json({ ok: true });
   }
 
-  const help = "🤖 پنل مدیریت VynoxPlus\n\n/start یا /help — راهنما\n/status — وضعیت ربات\n/test — ارسال پیام آزمایشی\n/promo-test — پیش‌نمایش تخفیف مناسبتی فقط برای مدیر\n/morning — ارسال پیام صبح\n/prices — ارسال لیست قیمت\n/post متن — انتشار متن دلخواه در کانال";
+  const help = "🤖 پنل مدیریت VynoxPlus\n\n/start یا /help — راهنما\n/status — وضعیت ربات\n/test — ارسال پیام آزمایشی\n/promo-test — پیش‌نمایش آزمایشی فقط برای مدیر\n/promo-approve — انتشار جشنواره امروز با تأیید مدیر\n/promo-cancel — لغو جشنواره\n/morning — ارسال پیام صبح\n/prices — ارسال لیست قیمت\n/post متن — انتشار متن دلخواه در کانال";
   try {
     if (command === "/start" || command === "/help") {
       await telegram(env, "sendMessage", { chat_id: chatId, text: help });
@@ -339,7 +353,21 @@ async function handleTelegramUpdate(request, env) {
     } else if (command === "/promo-test") {
       const unit = await currentUnitPrice(env);
       const preview = occasionPromotion(unit, {name:"روز مادر"});
-      await telegram(env, "sendMessage", {chat_id:chatId, text:"🧪 پیش‌نمایش آزمایشی تخفیف — این پیام فقط برای مدیر ارسال شده و در کانال منتشر نشده است.\n\n" + preview, parse_mode:"HTML", disable_web_page_preview:true});
+      await telegram(env, "sendMessage", {chat_id:chatId, text:"🧪 پیش‌نمایش آزمایشی تخفیف — فقط برای مدیر؛ در کانال منتشر نمی‌شود.\\n\\n" + preview, parse_mode:"HTML", disable_web_page_preview:true});
+    } else if (command === "/promo-approve") {
+      const occasion = getOccasionToday();
+      if (!occasion) {
+        await telegram(env, "sendMessage", {chat_id:chatId, text:"⏳ امروز مناسبت فعالی برای جشنواره پیدا نشد. تخفیف منتشر نشد."});
+      } else {
+        const unit = await currentUnitPrice(env);
+        await sendChannel(env, occasionPromotion(unit, occasion));
+        await env.PRICE_STATE.put("approved-occasion:" + new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()), "sent");
+        await env.PRICE_STATE.delete("pending-occasion-promo");
+        await telegram(env, "sendMessage", {chat_id:chatId, text:"✅ جشنواره " + occasion.name + " با قیمت روز در کانال منتشر شد."});
+      }
+    } else if (command === "/promo-cancel") {
+      await env.PRICE_STATE.delete("pending-occasion-promo");
+      await telegram(env, "sendMessage", {chat_id:chatId, text:"لغو شد؛ هیچ تخفیفی در کانال منتشر نشد."});
     } else if (command === "/prices") {
       const scan = await scanCompetitorPrices(env);
       const unit = await currentUnitPrice(env);
@@ -441,6 +469,7 @@ export default {
       if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}`});
     }
     if (!message) throw new Error(`Unexpected cron expression: ${controller.cron}`);
+    await notifyOccasionPreview(env);
     await sendChannel(env, message);
   }
 };
