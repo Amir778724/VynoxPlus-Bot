@@ -50,28 +50,69 @@ function extractMarketSamples(xml) {
   return [...results.entries()].map(([domain, unit]) => ({domain, unit}));
 }
 
+const PUBLIC_MARKET_SOURCES = [
+  "https://t.me/s/azadnetproxyvpn",
+  "https://t.me/s/Parmo_VPN",
+  "https://telemoon.app/channel/mehxray/posts",
+  "https://tgregister.com/channel/SafePulseVPN"
+];
+
+function decodeMarketText(value) {
+  return normalizeDigits(String(value).replace(/<script[\\s\\S]*?<\\/script>/gi, " ").replace(/<style[\\s\\S]*?<\\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\\s+/g, " "));
+}
+
+function extractSamplesFromPage(raw, url) {
+  const text = decodeMarketText(raw);
+  const matches = [];
+  const pattern = /(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)\\s*(?:[|｜–—-]|.{0,30}?)(\\d{1,3}(?:[,،.]\\d{3})+|\\d{1,3})\\s*(هزار\\s*)?(?:تومان|تومن)/gi;
+  for (const m of text.matchAll(pattern)) {
+    const gb = Number(m[1]);
+    let price = Number(m[2].replace(/[,،.]/g, ""));
+    if (m[3]) price *= 1000;
+    else if (price < 10000) continue;
+    if (gb < 2 || gb > 500 || price < 10000 || price > 100000000) continue;
+    const unit = price / gb;
+    if (unit < 1000 || unit > 100000) continue;
+    matches.push({gb, price, unit});
+  }
+  let domain;
+  try { domain = new URL(url).hostname.replace(/^www\\./, ""); } catch { return []; }
+  if (!matches.length) return [];
+  const perGb = matches.map(x => x.unit).sort((a,b)=>a-b);
+  const mid = Math.floor(perGb.length/2);
+  const median = perGb.length%2 ? perGb[mid] : (perGb[mid-1]+perGb[mid])/2;
+  return [{domain, unit:median, packages:matches.length}];
+}
+
 async function scanCompetitorPrices(env) {
   const found = new Map();
+  const requests = PUBLIC_MARKET_SOURCES.map(async url => {
+    try {
+      const response = await fetch(url, {headers:{"user-agent":"Mozilla/5.0 (compatible; VynoxPlusMarketBot/1.0)"}});
+      if (response.ok) for (const sample of extractSamplesFromPage(await response.text(), url)) found.set(sample.domain, sample);
+    } catch {}
+  });
+  await Promise.all(requests);
   for (const q of COMPETITOR_SEARCHES) {
     try {
-      const res = await fetch("https://www.bing.com/search?format=rss&q=" + encodeURIComponent(q), {headers:{"user-agent":"Mozilla/5.0"}});
-      if (res.ok) for (const x of extractMarketSamples(await res.text())) if (!found.has(x.domain)) found.set(x.domain, x.unit);
+      const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(q);
+      const response = await fetch(url, {headers:{"user-agent":"Mozilla/5.0"}});
+      if (response.ok) for (const sample of extractMarketSamples(await response.text())) found.set(sample.domain, sample);
     } catch {}
   }
   const samples = [...found.values()];
-  if (samples.length < 3) return {updated:false,count:samples.length,reason:"کمتر از ۳ منبع مستقل با قیمت قابل‌استخراج پیدا شد."};
-  samples.sort((x,y)=>x-y);
-  const mid = Math.floor(samples.length/2);
-  const median = samples.length % 2 ? samples[mid] : (samples[mid-1]+samples[mid])/2;
+  if (samples.length < 3) return {updated:false,count:samples.length,reason:"کمتر از ۳ منبع مستقل با قیمت تازه و قابل‌مقایسه پیدا شد."};
+  const sorted = samples.map(x=>x.unit).sort((a,b)=>a-b);
+  const mid = Math.floor(sorted.length/2);
+  const median = sorted.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
   const current = Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB;
   const target = median * 0.975;
   const bounded = Math.min(current*1.05, Math.max(current*0.95, target));
   const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
   await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
-  await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),count:samples.length,median,previous:current,next}));
+  await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,median,previous:current,next}));
   return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next};
 }
-
 async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
 const COST_PER_GB = 5000;
