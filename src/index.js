@@ -48,8 +48,8 @@ const COST_PER_GB = 5000;
 function activePromotion(env) {
   const gb = Number(env.PROMO_GB);
   const price = Number(env.PROMO_PRICE);
-  const minProfit = Math.max(0, Number(env.PROMO_MIN_PROFIT || 0));
-  const safeMinimum = gb * COST_PER_GB + minProfit;
+  const minProfitPerGb = Math.max(1000, Number(env.PROMO_MIN_PROFIT_PER_GB || 1000));
+  const safeMinimum = gb * (COST_PER_GB + minProfitPerGb);
   const end = Date.parse(env.PROMO_END || "");
   if (!env.PROMO_TEXT || !Number.isInteger(gb) || gb <= 0 ||
       !Number.isFinite(price) || !Number.isFinite(safeMinimum) ||
@@ -62,8 +62,9 @@ function eveningMessage(env) {
   if (!promo) return PRICE_MESSAGE;
   return PRICE_MESSAGE + `\n\n💜 <b>تخفیف محدود VYNOX PLUS</b> 💜
 🟣 ${promo.text}
-💜 قیمت ویژه: <b>${promo.price.toLocaleString("fa-IR")} تومان</b>
-🟣 پایان پیشنهاد: <b>${promo.end}</b>`;
+💜 بسته ${promo.gb} گیگابایت: <b>${promo.price.toLocaleString("fa-IR")} تومان</b>
+🟣 سود ناخالص: <b>${promo.profit.toLocaleString("fa-IR")} تومان</b>
+💜 پایان پیشنهاد: <b>${promo.end}</b>`;
 }
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
