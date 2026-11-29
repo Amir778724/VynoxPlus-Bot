@@ -61,6 +61,17 @@ function decodeMarketText(value) {
   return normalizeDigits(String(value).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " "));
 }
 
+function marketSourceName(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname === "t.me") return "کانال تلگرام @" + u.pathname.split("/").filter(Boolean).pop().replace(/^s\//, "");
+    if (u.hostname === "telemoon.app") return "کانال Telemoon: " + u.pathname.split("/").filter(Boolean).pop();
+    if (u.hostname === "tgregister.com") return "کانال تلگرام: " + u.pathname.split("/").filter(Boolean).pop();
+    if (u.hostname === "www.bing.com") return "جست‌وجوی وب Bing";
+    return u.hostname;
+  } catch { return url; }
+}
+
 function extractSamplesFromPage(raw, url) {
   const text = decodeMarketText(raw);
   const matches = [];
@@ -90,12 +101,12 @@ async function scanCompetitorPrices(env) {
   const requests = PUBLIC_MARKET_SOURCES.map(async url => {
     try {
       const response = await fetch(url, {headers:{"user-agent":"Mozilla/5.0 (compatible; VynoxPlusMarketBot/1.0)"}});
-      if (!response.ok) { diagnostics.push({url, status:response.status, samples:0, note:"HTTP error"}); return; }
+      if (!response.ok) { diagnostics.push({url, label:marketSourceName(url), status:response.status, samples:0, note:"خطای HTTP"}); return; }
       const samples = extractSamplesFromPage(await response.text(), url);
       for (const sample of samples) found.set(sample.domain, sample);
-      diagnostics.push({url, status:response.status, samples:samples.length, note:samples.length ? "قیمت استخراج شد" : "صفحه باز شد؛ الگوی قیمت پیدا نشد"});
+      diagnostics.push({url, label:marketSourceName(url), status:response.status, samples:samples.length, note:samples.length ? "قیمت استخراج شد" : "صفحه باز شد؛ الگوی قیمت پیدا نشد"});
     } catch (error) {
-      diagnostics.push({url, status:0, samples:0, note:String(error?.message || error).slice(0,100)});
+      diagnostics.push({url, label:marketSourceName(url), status:0, samples:0, note:String(error?.message || error).slice(0,100)});
     }
   });
   await Promise.all(requests);
@@ -106,9 +117,9 @@ async function scanCompetitorPrices(env) {
       if (!response.ok) { diagnostics.push({url:"Bing RSS",status:response.status,samples:0,note:"HTTP error"}); continue; }
       const samples = extractMarketSamples(await response.text());
       for (const sample of samples) found.set(sample.domain, sample);
-      diagnostics.push({url:"Bing RSS",status:response.status,samples:samples.length,note:samples.length ? "قیمت استخراج شد" : "نتیجه قابل‌استخراج نبود"});
+      diagnostics.push({url:"Bing RSS",label:"جست‌وجوی وب Bing",status:response.status,samples:samples.length,note:samples.length ? "قیمت استخراج شد" : "نتیجه قابل‌استخراج نبود"});
     } catch (error) {
-      diagnostics.push({url:"Bing RSS",status:0,samples:0,note:String(error?.message || error).slice(0,100)});
+      diagnostics.push({url:"Bing RSS",label:"جست‌وجوی وب Bing",status:0,samples:0,note:String(error?.message || error).slice(0,100)});
     }
   }
   const samples = [...found.values()];
@@ -123,7 +134,7 @@ async function scanCompetitorPrices(env) {
   const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
   await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
   await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,diagnostics,median,previous:current,next}));
-  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText};
+  const identified = samples.map((x, i) => `${i+1}. ${x.domain.startsWith("t.me") ? "@" + x.domain.split("/").pop() : x.domain} — حدود ${Math.round(x.unit).toLocaleString("fa-IR")} تومان/گیگ`).join("\\n");\n  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText,identified};
 }
 async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
@@ -278,7 +289,7 @@ async function handleTelegramUpdate(request, env) {
       const market = scan.updated
         ? `\n\n📊 پایش بازار: ${scan.count} منبع | میانه هر گیگ: ${scan.median.toLocaleString("fa-IR")} تومان | قیمت جدید هر گیگ: ${scan.next.toLocaleString("fa-IR")} تومان`
         : `\n\n⚠️ قیمت تغییر نکرد: ${scan.reason || "قیمت فعلی در محدوده امن است."}`;
-      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." + market });
+      await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." + market + "\\n\\n🔎 منابع بررسی‌شده:\\n" + (scan.diagnostics || "گزارشی ثبت نشد") + (scan.identified ? "\\n\\n📌 منابع دارای قیمت استخراج‌شده:\\n" + scan.identified : "") });
     } else if (command === "/post") {
             const post = text.replace(/^\/post(?:\s+|$)/i, "").trim().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       if (!post) {
