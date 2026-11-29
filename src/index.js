@@ -30,24 +30,82 @@ function normalizeDigits(value) {
   return String(value).replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
 }
 
+function decodeMarketText(value) {
+  return normalizeDigits(String(value)
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/\\s+/g, " "));
+}
+
+function marketVendorKey(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase().replace(/^www\\./, "");
+    if (host === "t.me") {
+      const channel = u.pathname.split("/").filter(Boolean).filter(x => x !== "s")[0] || "";
+      return channel ? "t.me/" + channel.toLowerCase() : host;
+    }
+    return host;
+  } catch { return ""; }
+}
+
+function extractPriceSamples(text) {
+  const clean = decodeMarketText(text);
+  const samples = [];
+  const excluded = /عمده|همکار|نمایندگ|سازمانی|زیرمجموعه|پنل فروش/i;
+  const add = (gb, rawPrice, multiplier, context) => {
+    if (excluded.test(context)) return;
+    let price = Number(String(rawPrice).replace(/[,،.]/g, ""));
+    if (multiplier) price *= 1000;
+    if (!Number.isFinite(price) || gb < 2 || gb > 500 || price < 10000 || price > 100000000) return;
+    const unit = price / gb;
+    if (unit < PRICE_FLOOR_PER_GB || unit > 100000) return;
+    samples.push({gb, price, unit});
+  };
+
+  const volumeFirst = /(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)\\s*(?:[:：=|｜–—-]\\s*|.{0,35}?)(\\d{1,3}(?:[,،.]\\d{3})+|\\d{1,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن|ت)/gi;
+  for (const m of clean.matchAll(volumeFirst)) {
+    const start = Math.max(0, m.index - 45), end = Math.min(clean.length, m.index + m[0].length + 45);
+    add(Number(m[1]), m[2], Boolean(m[3]), clean.slice(start, end));
+  }
+
+  const priceFirst = /(\\d{1,3}(?:[,،.]\\d{3})+|\\d{4,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن)\\s*(?:[|｜:،,؛;–—-]\\s*|.{0,30}?)(\\d{1,3})\\s*(?:گیگ(?:ابایت)?|GB)/gi;
+  for (const m of clean.matchAll(priceFirst)) {
+    const start = Math.max(0, m.index - 45), end = Math.min(clean.length, m.index + m[0].length + 45);
+    add(Number(m[3]), m[1], Boolean(m[2]), clean.slice(start, end));
+  }
+
+  const perGb = /(?:هر\\s*)?گیگ(?:ابایت)?\\s*(?:[:：=|｜–—-]\\s*)?(\\d{1,3}(?:[,،.]\\d{3})+|\\d{4,8})\\s*(هزار\\s*|k\\s*)?(?:تومان|تومن)/gi;
+  for (const m of clean.matchAll(perGb)) {
+    const start = Math.max(0, m.index - 35), end = Math.min(clean.length, m.index + m[0].length + 35);
+    const context = clean.slice(start, end);
+    if (excluded.test(context)) continue;
+    let unit = Number(m[1].replace(/[,،.]/g, "")) * (m[2] ? 1000 : 1);
+    if (unit >= PRICE_FLOOR_PER_GB && unit <= 100000) samples.push({gb:1, price:unit, unit});
+  }
+  return samples;
+}
+
 function extractMarketSamples(xml) {
   const results = new Map();
-  for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+  for (const match of String(xml).matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)) {
     const item = match[1];
-    const title = (item.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/<[^>]+>/g, " ");
-    const desc = (item.match(/<description>([\s\S]*?)<\/description>/i)?.[1] || "").replace(/<[^>]+>/g, " ");
-    const link = (item.match(/<link>([\s\S]*?)<\/link>/i)?.[1] || "").trim();
-    const text = normalizeDigits(title + " " + desc).replace(/&amp;/g, "&");
-    const gb = Number(text.match(/(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)/i)?.[1]);
-    const p = text.match(/(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(?:تومان|تومن)/i);
-    const k = text.match(/(\d{1,3})\s*هزار\s*تومان/i);
-    const price = p ? Number(p[1].replace(/[,،.]/g, "")) : k ? Number(k[1]) * 1000 : 0;
-    if (!gb || gb < 2 || gb > 500 || !price) continue;
-    const unit = price / gb;
-    if (unit < PRICE_FLOOR_PER_GB || unit > 100000) continue;
-    try { const host = new URL(link).hostname.replace(/^www\./, ""); if (host && !results.has(host)) results.set(host, unit); } catch {}
+    const title = item.match(/<title>([\\s\\S]*?)<\\/title>/i)?.[1] || "";
+    const desc = item.match(/<description>([\\s\\S]*?)<\\/description>/i)?.[1] || "";
+    const link = decodeMarketText(item.match(/<link>([\\s\\S]*?)<\\/link>/i)?.[1] || "").trim();
+    const vendor = marketVendorKey(link);
+    if (!vendor || results.has(vendor)) continue;
+    const samples = extractPriceSamples(title + " " + desc);
+    if (!samples.length) continue;
+    const units = samples.map(x => x.unit).sort((a,b)=>a-b);
+    const mid = Math.floor(units.length/2);
+    results.set(vendor, {domain:vendor, unit:units.length%2 ? units[mid] : (units[mid-1]+units[mid])/2});
   }
-  return [...results.entries()].map(([domain, unit]) => ({domain, unit}));
+  return [...results.values()];
 }
 
 const PUBLIC_MARKET_SOURCES = [
@@ -64,10 +122,6 @@ const PUBLIC_MARKET_SOURCES = [
   "https://t.me/s/vpn_ssh_v2ray"
 ];
 
-function decodeMarketText(value) {
-  return normalizeDigits(String(value).replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " "));
-}
-
 function marketSourceName(url) {
   try {
     const u = new URL(url);
@@ -80,25 +134,13 @@ function marketSourceName(url) {
 }
 
 function extractSamplesFromPage(raw, url) {
-  const text = decodeMarketText(raw);
-  const matches = [];
-  const pattern = /(\d{1,3})\s*(?:گیگ(?:ابایت)?|GB)\s*(?:[|｜–—-]|.{0,30}?)(\d{1,3}(?:[,،.]\d{3})+|\d{1,3})\s*(هزار\s*)?(?:تومان|تومن)/gi;
-  for (const m of text.matchAll(pattern)) {
-    const gb = Number(m[1]);
-    let price = Number(m[2].replace(/[,،.]/g, ""));
-    if (m[3]) price *= 1000;
-    else if (price < 10000) continue;
-    if (gb < 2 || gb > 500 || price < 10000 || price > 100000000) continue;
-    const unit = price / gb;
-    if (unit < PRICE_FLOOR_PER_GB || unit > 100000) continue;
-    matches.push({gb, price, unit});
-  }
-  let domain;
-  try { const u = new URL(url); domain = u.hostname.replace(/^www\\./, ""); if (domain === "t.me") domain += "/" + u.pathname.split("/").filter(Boolean).pop(); } catch { return []; }
+  const domain = marketVendorKey(url);
+  if (!domain) return [];
+  const matches = extractPriceSamples(raw);
   if (!matches.length) return [];
-  const perGb = matches.map(x => x.unit).sort((a,b)=>a-b);
-  const mid = Math.floor(perGb.length/2);
-  const median = perGb.length%2 ? perGb[mid] : (perGb[mid-1]+perGb[mid])/2;
+  const units = matches.map(x => x.unit).sort((a,b)=>a-b);
+  const mid = Math.floor(units.length/2);
+  const median = units.length%2 ? units[mid] : (units[mid-1]+units[mid])/2;
   return [{domain, unit:median, packages:matches.length}];
 }
 
