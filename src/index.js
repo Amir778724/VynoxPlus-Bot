@@ -207,9 +207,11 @@ function tehranCalendarParts(calendar = "gregory") {
 function getOccasionToday() {
   const g = tehranCalendarParts("gregory");
   const p = tehranCalendarParts("persian");
+  const h = tehranCalendarParts("islamic-umalqura");
   const weekday = new Date(Date.UTC(g.year, g.month - 1, g.day)).getUTCDay();
   const lastThursday = 30 - ((new Date(Date.UTC(g.year, 10, 30)).getUTCDay() - 4 + 7) % 7);
   const occasions = [
+    { active: h.month === 6 && h.day === 20, name: "روز مادر" },
     { active: p.month === 1 && p.day >= 1 && p.day <= 4, name: "نوروز باستانی" },
     { active: p.month === 1 && p.day === 13, name: "سیزده‌بدر" },
     { active: p.month === 12 && p.day >= 25 && p.day <= 29 && weekday === 2, name: "چهارشنبه‌سوری" },
@@ -227,8 +229,8 @@ function getOccasionToday() {
   return occasions.find(item => item.active) || null;
 }
 
-function occasionPromotion(unitPrice = BASE_PRICE_PER_GB) {
-  const occasion = getOccasionToday();
+function occasionPromotion(unitPrice = BASE_PRICE_PER_GB, forcedOccasion = null) {
+  const occasion = forcedOccasion || getOccasionToday();
   if (!occasion) return null;
   const discountPercent = 10;
   const lines = DATA_PACKAGES.map(gb => {
@@ -319,7 +321,7 @@ async function handleTelegramUpdate(request, env) {
     return json({ ok: true });
   }
 
-  const help = "🤖 پنل مدیریت VynoxPlus\n\n/start یا /help — راهنما\n/status — وضعیت ربات\n/test — ارسال پیام آزمایشی\n/morning — ارسال پیام صبح\n/prices — ارسال لیست قیمت\n/post متن — انتشار متن دلخواه در کانال";
+  const help = "🤖 پنل مدیریت VynoxPlus\n\n/start یا /help — راهنما\n/status — وضعیت ربات\n/test — ارسال پیام آزمایشی\n/promo-test — پیش‌نمایش تخفیف مناسبتی فقط برای مدیر\n/morning — ارسال پیام صبح\n/prices — ارسال لیست قیمت\n/post متن — انتشار متن دلخواه در کانال";
   try {
     if (command === "/start" || command === "/help") {
       await telegram(env, "sendMessage", { chat_id: chatId, text: help });
@@ -334,6 +336,10 @@ async function handleTelegramUpdate(request, env) {
     } else if (command === "/morning") {
       await sendChannel(env, morningMessage());
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ پیام صبح در کانال منتشر شد." });
+    } else if (command === "/promo-test") {
+      const unit = await currentUnitPrice(env);
+      const preview = occasionPromotion(unit, {name:"روز مادر"});
+      await telegram(env, "sendMessage", {chat_id:chatId, text:"🧪 پیش‌نمایش آزمایشی تخفیف — این پیام فقط برای مدیر ارسال شده و در کانال منتشر نشده است.\n\n" + preview, parse_mode:"HTML", disable_web_page_preview:true});
     } else if (command === "/prices") {
       const scan = await scanCompetitorPrices(env);
       const unit = await currentUnitPrice(env);
