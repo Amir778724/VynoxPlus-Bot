@@ -1,25 +1,66 @@
 const MORNING_CRON = "30 6 * * *";
 const EVENING_CRON = "30 16 * * *";
 
-const MORNING_MESSAGE = `🌞 صبح بخیر از VynoxPlus!
+const DAILY_MESSAGES = [
+  "💜 امروزت پر از اتفاق‌های قشنگ و خبرهای خوب؛ همیشه همراهت هستیم ✨",
+  "🟣 یک روز تازه، یک فرصت تازه برای ساختن لحظه‌های بهتر 💜",
+  "💜 امیدواریم امروزت به زیبایی لبخندت باشد؛ روزت بخیر 🌷",
+  "✨ با انرژی مثبت شروع کن؛ اتفاق‌های خوب در راه‌اند 💜",
+  "🟣 کیفیت، همراهی و تجربه‌ای بهتر؛ این قول VynoxPlus است 💜",
+  "💜 امروز هم کنار شماییم؛ ممنون که VynoxPlus رو انتخاب می‌کنید 🌸",
+  "🌷 روزت روشن و دلت آروم؛ پر از لحظه‌های دوست‌داشتنی 💜",
+  "💜 برای امروزت کلی حال خوب و اتفاق‌های درخشان آرزو می‌کنیم ✨",
+  "🟣 هر روز یک شروع تازه‌ست؛ با امید ادامه بده 💜",
+  "💜 لبخند یادت نره؛ روز قشنگت رو با انرژی شروع کن 🌺",
+  "✨ همراهی شما ارزشمندترین انگیزه ماست؛ روزتون بخیر 💜",
+  "🟣 به روزی پر از آرامش، سرعت و خبرهای خوب خوش اومدی 💜",
+  "💜 ممنون که همراه VynoxPlus هستید؛ بهترین‌ها برای شما 🌷",
+  "✨ امروز رو قشنگ بساز؛ باقی مسیر رو با انرژی برو 💜"
+];
 
-برای سفارش و دریافت راهنمایی، از راه ارتباطی درج‌شده در کانال استفاده کنید.
+const PRICE_MESSAGE = `💜 <b>لیست بسته‌های VYNOX PLUS</b> 💜
 
-💎 VynoxPlus`;
+🟣 <b>۵ گیگابایت</b>  |  ۴۰٬۰۰۰ تومان
+🟣 <b>۱۰ گیگابایت</b> |  ۸۰٬۰۰۰ تومان
+🟣 <b>۱۵ گیگابایت</b> | ۱۲۰٬۰۰۰ تومان
+🟣 <b>۲۰ گیگابایت</b> | ۱۶۰٬۰۰۰ تومان
+🟣 <b>۳۰ گیگابایت</b> | ۲۴۰٬۰۰۰ تومان
+🟣 <b>۴۰ گیگابایت</b> | ۳۲۰٬۰۰۰ تومان
+🟣 <b>۵۰ گیگابایت</b> | ۴۰۰٬۰۰۰ تومان
 
-const PRICE_MESSAGE = `🌙 لیست قیمت VynoxPlus
+💜 برای سفارش از راه ارتباطی درج‌شده در کانال پیام بدهید.
+🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
 
-📦 ۵ گیگابایت: ۴۰٬۰۰۰ تومان
-📦 ۱۰ گیگابایت: ۸۰٬۰۰۰ تومان
-📦 ۱۵ گیگابایت: ۱۲۰٬۰۰۰ تومان
-📦 ۲۰ گیگابایت: ۱۶۰٬۰۰۰ تومان
-📦 ۳۰ گیگابایت: ۲۴۰٬۰۰۰ تومان
-📦 ۴۰ گیگابایت: ۳۲۰٬۰۰۰ تومان
-📦 ۵۰ گیگابایت: ۴۰۰٬۰۰۰ تومان
+function morningMessage() {
+  const day = Math.floor(Date.now() / 86400000);
+  const daily = DAILY_MESSAGES[((day % DAILY_MESSAGES.length) + DAILY_MESSAGES.length) % DAILY_MESSAGES.length];
+  return `💜 <b>VYNOX PLUS</b> 💜
 
-برای سفارش، از راه ارتباطی درج‌شده در کانال پیام بدهید.
-✨ VynoxPlus`;
+🌷 <b>صبح بخیر!</b>
 
+${daily}
+
+🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
+}
+
+function activePromotion(env) {
+  const price = Number(env.PROMO_PRICE);
+  const safeMinimum = Number(env.PROMO_MIN_PRICE);
+  const end = Date.parse(env.PROMO_END || "");
+  if (!env.PROMO_TEXT || !Number.isFinite(price) || !Number.isFinite(safeMinimum) ||
+      price <= 0 || safeMinimum <= 0 || price < safeMinimum ||
+      !Number.isFinite(end) || end <= Date.now()) return null;
+  return { text: env.PROMO_TEXT, price, end: env.PROMO_END };
+}
+
+function eveningMessage(env) {
+  const promo = activePromotion(env);
+  if (!promo) return PRICE_MESSAGE;
+  return PRICE_MESSAGE + `\n\n💜 <b>تخفیف محدود VYNOX PLUS</b> 💜
+🟣 ${promo.text}
+💜 قیمت ویژه: <b>${promo.price.toLocaleString("fa-IR")} تومان</b>
+🟣 پایان پیشنهاد: <b>${promo.end}</b>`;
+}
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
   const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
@@ -90,10 +131,10 @@ async function handleTelegramUpdate(request, env) {
       await sendChannel(env, "🧪 پیام آزمایشی VynoxPlus\n\nاتصال ربات به کانال با موفقیت آزمایش شد.");
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ پیام آزمایشی در کانال ارسال شد." });
     } else if (command === "/morning") {
-      await sendChannel(env, MORNING_MESSAGE);
+      await sendChannel(env, morningMessage());
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ پیام صبح در کانال منتشر شد." });
     } else if (command === "/prices") {
-      await sendChannel(env, PRICE_MESSAGE);
+      await sendChannel(env, eveningMessage(env));
       await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ لیست قیمت در کانال منتشر شد." });
     } else if (command === "/post") {
       const post = text.replace(/^\/post(?:\s+|$)/i, "").trim();
