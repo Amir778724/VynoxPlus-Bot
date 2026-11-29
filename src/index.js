@@ -119,7 +119,9 @@ const PUBLIC_MARKET_SOURCES = [
   "https://t.me/s/v2rayNG_confin",
   "https://t.me/s/gp_proxy_vpn",
   "https://t.me/s/Natvpn",
-  "https://t.me/s/vpn_ssh_v2ray"
+  "https://t.me/s/vpn_ssh_v2ray",
+  "https://t.me/s/androiland",
+  "https://t.me/s/wireguardCfz"
 ];
 
 function marketSourceName(url) {
