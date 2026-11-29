@@ -277,15 +277,15 @@ ${daily}
 function eveningMessage(unitPrice = BASE_PRICE_PER_GB) {
   const weekday = new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Tehran", weekday:"short"}).format(new Date());
   const posts = {
-    Sun: "🧭 <b>یک نکته برای اتصال بهتر</b>\\n\\nبرای تجربه پایدارتر، نزدیک‌ترین موقعیت سرور و کیفیت اتصال را در کنار سرعت در نظر بگیر. 💜",
-    Mon: "🛡️ <b>امنیت، اولویت ماست</b>\\n\\nکانفیگ‌ها و دسترسی‌هایت را فقط از منابع مطمئن دریافت کن و اطلاعات اتصال خودت را در اختیار دیگران نگذار. 🔐",
-    Tue: "🚀 <b>VynoxPlus همراه روزهای آنلاین تو</b>\\n\\nهدف ما تجربه‌ای ساده‌تر و مطمئن‌تر برای دسترسی و ارتباط توست. ممنون که همراه مایی! 🌌",
+    Sun: "🧭 <b>یک نکته برای اتصال بهتر</b>\n\nبرای تجربه پایدارتر، نزدیک‌ترین موقعیت سرور و کیفیت اتصال را در کنار سرعت در نظر بگیر. 💜",
+    Mon: "🛡️ <b>امنیت، اولویت ماست</b>\n\nکانفیگ‌ها و دسترسی‌هایت را فقط از منابع مطمئن دریافت کن و اطلاعات اتصال خودت را در اختیار دیگران نگذار. 🔐",
+    Tue: "🚀 <b>VynoxPlus همراه روزهای آنلاین تو</b>\n\nهدف ما تجربه‌ای ساده‌تر و مطمئن‌تر برای دسترسی و ارتباط توست. ممنون که همراه مایی! 🌌",
     Wed: null,
-    Thu: "💬 <b>نظرت برای ما مهمه!</b>\\n\\nدوست داری در پست‌های بعدی درباره چه چیزی بیشتر بدونی؟ سرعت، امنیت یا راهنمای استفاده؟ پیشنهادت رو برامون بفرست. 🪄",
-    Fri: "🌿 <b>جمعه‌ات پر از آرامش</b>\\n\\nامیدواریم آخر هفته‌ات پر از حال خوب و لحظه‌های قشنگ باشه. کنار VynoxPlus بمون؛ خبرهای تازه در راهه. 🦋",
+    Thu: "💬 <b>نظرت برای ما مهمه!</b>\n\nدوست داری در پست‌های بعدی درباره چه چیزی بیشتر بدونی؟ سرعت، امنیت یا راهنمای استفاده؟ پیشنهادت رو برامون بفرست. 🪄",
+    Fri: "🌿 <b>جمعه‌ات پر از آرامش</b>\n\nامیدواریم آخر هفته‌ات پر از حال خوب و لحظه‌های قشنگ باشه. کنار VynoxPlus بمون؛ خبرهای تازه در راهه. 🦋",
     Sat: null
   };
-  return posts[weekday] === null ? priceMessage(unitPrice) : `💜 <b>VYNOX PLUS</b> 💜\\n\\n${posts[weekday] || "✨ <b>همراهی شما، انگیزه ماست</b>\\n\\nبرای روزهای بهتر و تجربه‌ای روان‌تر، همیشه در تلاشیم. 💜"}\\n\\n🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
+  return posts[weekday] === null ? priceMessage(unitPrice) : `💜 <b>VYNOX PLUS</b> 💜\n\n${posts[weekday] || "✨ <b>همراهی شما، انگیزه ماست</b>\n\nبرای روزهای بهتر و تجربه‌ای روان‌تر، همیشه در تلاشیم. 💜"}\n\n🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
 }
 
 async function telegram(env, method, payload) {
@@ -364,7 +364,7 @@ async function handleTelegramUpdate(request, env) {
     } else if (command === "/promo-test") {
       const unit = await currentUnitPrice(env);
       const preview = occasionPromotion(unit, {name:"روز مادر"});
-      await telegram(env, "sendMessage", {chat_id:chatId, text:"🧪 پیش‌نمایش آزمایشی تخفیف — فقط برای مدیر؛ در کانال منتشر نمی‌شود.\\n\\n" + preview, parse_mode:"HTML", disable_web_page_preview:true});
+      await telegram(env, "sendMessage", {chat_id:chatId, text:"🧪 پیش‌نمایش آزمایشی تخفیف — فقط برای مدیر؛ در کانال منتشر نمی‌شود.\n\n" + preview, parse_mode:"HTML", disable_web_page_preview:true});
     } else if (command === "/promo-approve") {
       const occasion = getOccasionToday();
       if (!occasion) {
@@ -477,7 +477,7 @@ export default {
       const scan = await scanCompetitorPrices(env);
       const unit = await currentUnitPrice(env);
       message = eveningMessage(unit);
-      if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}`});
+      if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان\n\n🔎 گزارش منابع:\n${scan.diagnostics || "بدون گزارش"}` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان\n\n🔎 گزارش منابع:\n${scan.diagnostics || "بدون گزارش"}`});
     }
     if (!message) throw new Error(`Unexpected cron expression: ${controller.cron}`);
     await notifyOccasionPreview(env);
