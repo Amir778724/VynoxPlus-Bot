@@ -43,16 +43,20 @@ ${daily}
 🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
 }
 
-function activePromotion(env) {
-  const price = Number(env.PROMO_PRICE);
-  const safeMinimum = Number(env.PROMO_MIN_PRICE);
-  const end = Date.parse(env.PROMO_END || "");
-  if (!env.PROMO_TEXT || !Number.isFinite(price) || !Number.isFinite(safeMinimum) ||
-      price <= 0 || safeMinimum <= 0 || price < safeMinimum ||
-      !Number.isFinite(end) || end <= Date.now()) return null;
-  return { text: env.PROMO_TEXT, price, end: env.PROMO_END };
-}
+const COST_PER_GB = 5000;
 
+function activePromotion(env) {
+  const gb = Number(env.PROMO_GB);
+  const price = Number(env.PROMO_PRICE);
+  const minProfit = Math.max(0, Number(env.PROMO_MIN_PROFIT || 0));
+  const safeMinimum = gb * COST_PER_GB + minProfit;
+  const end = Date.parse(env.PROMO_END || "");
+  if (!env.PROMO_TEXT || !Number.isInteger(gb) || gb <= 0 ||
+      !Number.isFinite(price) || !Number.isFinite(safeMinimum) ||
+      price < safeMinimum || !Number.isFinite(end) || end <= Date.now()) return null;
+  const safeText = String(env.PROMO_TEXT).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return { text: safeText, gb, price, end: env.PROMO_END, profit: price - gb * COST_PER_GB };
+}
 function eveningMessage(env) {
   const promo = activePromotion(env);
   if (!promo) return PRICE_MESSAGE;
