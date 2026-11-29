@@ -86,22 +86,34 @@ function extractSamplesFromPage(raw, url) {
 
 async function scanCompetitorPrices(env) {
   const found = new Map();
+  const diagnostics = [];
   const requests = PUBLIC_MARKET_SOURCES.map(async url => {
     try {
       const response = await fetch(url, {headers:{"user-agent":"Mozilla/5.0 (compatible; VynoxPlusMarketBot/1.0)"}});
-      if (response.ok) for (const sample of extractSamplesFromPage(await response.text(), url)) found.set(sample.domain, sample);
-    } catch {}
+      if (!response.ok) { diagnostics.push({url, status:response.status, samples:0, note:"HTTP error"}); return; }
+      const samples = extractSamplesFromPage(await response.text(), url);
+      for (const sample of samples) found.set(sample.domain, sample);
+      diagnostics.push({url, status:response.status, samples:samples.length, note:samples.length ? "قیمت استخراج شد" : "صفحه باز شد؛ الگوی قیمت پیدا نشد"});
+    } catch (error) {
+      diagnostics.push({url, status:0, samples:0, note:String(error?.message || error).slice(0,100)});
+    }
   });
   await Promise.all(requests);
   for (const q of COMPETITOR_SEARCHES) {
     try {
       const url = "https://www.bing.com/search?format=rss&q=" + encodeURIComponent(q);
       const response = await fetch(url, {headers:{"user-agent":"Mozilla/5.0"}});
-      if (response.ok) for (const sample of extractMarketSamples(await response.text())) found.set(sample.domain, sample);
-    } catch {}
+      if (!response.ok) { diagnostics.push({url:"Bing RSS",status:response.status,samples:0,note:"HTTP error"}); continue; }
+      const samples = extractMarketSamples(await response.text());
+      for (const sample of samples) found.set(sample.domain, sample);
+      diagnostics.push({url:"Bing RSS",status:response.status,samples:samples.length,note:samples.length ? "قیمت استخراج شد" : "نتیجه قابل‌استخراج نبود"});
+    } catch (error) {
+      diagnostics.push({url:"Bing RSS",status:0,samples:0,note:String(error?.message || error).slice(0,100)});
+    }
   }
   const samples = [...found.values()];
-  if (samples.length < 3) return {updated:false,count:samples.length,reason:"کمتر از ۳ منبع مستقل با قیمت تازه و قابل‌مقایسه پیدا شد."};
+  const diagnosticText = diagnostics.map(x => `${new URL(x.url === "Bing RSS" ? "https://www.bing.com" : x.url).hostname}: ${x.status || "خطا"} / ${x.samples} قیمت / ${x.note}`).join("\\n");
+  if (samples.length < 3) return {updated:false,count:samples.length,diagnostics:diagnosticText,reason:"کمتر از ۳ منبع مستقل با قیمت قابل‌استخراج پیدا شد."};
   const sorted = samples.map(x=>x.unit).sort((a,b)=>a-b);
   const mid = Math.floor(sorted.length/2);
   const median = sorted.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
@@ -110,8 +122,8 @@ async function scanCompetitorPrices(env) {
   const bounded = Math.min(current*1.05, Math.max(current*0.95, target));
   const next = Math.max(PRICE_FLOOR_PER_GB, Math.round(bounded/100)*100);
   await env.PRICE_STATE.put(PRICE_STATE_KEY, String(next));
-  await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,median,previous:current,next}));
-  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next};
+  await env.PRICE_STATE.put("last-market-scan", JSON.stringify({at:new Date().toISOString(),sources:samples,diagnostics,median,previous:current,next}));
+  return {updated:next!==current,count:samples.length,median:Math.round(median),previous:current,next,diagnostics:diagnosticText};
 }
 async function currentUnitPrice(env) { return Math.max(PRICE_FLOOR_PER_GB, Number(await env.PRICE_STATE.get(PRICE_STATE_KEY)) || BASE_PRICE_PER_GB); }
 
@@ -357,7 +369,7 @@ export default {
       const scan = await scanCompetitorPrices(env);
       const unit = await currentUnitPrice(env);
       message = eveningMessage(unit);
-      if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان`});
+      if (env.ADMIN_CHAT_ID) await telegram(env, "sendMessage", {chat_id:env.ADMIN_CHAT_ID, text:scan.updated ? `📊 قیمت بازار بررسی شد. منابع: ${scan.count} | میانه هر گیگ: ${scan.median} تومان | قیمت قبلی: ${scan.previous} | قیمت جدید: ${scan.next} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}` : `⚠️ پایش انجام شد؛ قیمت تغییر نکرد. ${scan.reason || "قیمت فعلی در محدوده امن است."} قیمت هر گیگ: ${unit} تومان\\n\\n🔎 گزارش منابع:\\n${scan.diagnostics || "بدون گزارش"}`});
     }
     if (!message) throw new Error(`Unexpected cron expression: ${controller.cron}`);
     await sendChannel(env, message);
