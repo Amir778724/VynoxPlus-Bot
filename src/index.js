@@ -1,5 +1,5 @@
-const MORNING_CRON = "30 6 * * *";
-const EVENING_CRON = "30 16 * * *";
+const MORNING_CRON = "30 4 * * *";
+const EVENING_CRON = "30 14 * * *";
 
 const DAILY_MESSAGES = [
   "💜 امروزت پر از اتفاق‌های قشنگ و خبرهای خوب؛ همیشه همراهت هستیم ✨",
@@ -31,41 +31,79 @@ const PRICE_MESSAGE = `💜 <b>لیست بسته‌های VYNOX PLUS</b> 💜
 💜 برای سفارش از راه ارتباطی درج‌شده در کانال پیام بدهید.
 🟣 <b>VYNOX PLUS</b> | همراه همیشگی شما`;
 
+const COST_PER_GB = 5000;
+const MIN_PROFIT_PER_GB = 1000;
+const BASE_PRICE_PER_GB = 8000;
+const DATA_PACKAGES = [5, 10, 15, 20, 30, 40, 50];
+
+function tehranCalendarParts(calendar = "gregory") {
+  const formatter = new Intl.DateTimeFormat(`en-US-u-ca-${calendar}`, {
+    timeZone: "Asia/Tehran", year: "numeric", month: "numeric", day: "numeric", weekday: "short"
+  });
+  const parts = Object.fromEntries(formatter.formatToParts(new Date()).map(p => [p.type, p.value]));
+  return { year: Number(parts.year), month: Number(parts.month), day: Number(parts.day), weekday: parts.weekday };
+}
+
+function getOccasionToday() {
+  const g = tehranCalendarParts("gregory");
+  const p = tehranCalendarParts("persian");
+  const weekday = new Date(Date.UTC(g.year, g.month - 1, g.day)).getUTCDay();
+  const lastThursday = 30 - ((new Date(Date.UTC(g.year, 10, 30)).getUTCDay() - 4 + 7) % 7);
+  const occasions = [
+    { active: p.month === 1 && p.day >= 1 && p.day <= 4, name: "نوروز باستانی" },
+    { active: p.month === 1 && p.day === 13, name: "سیزده‌بدر" },
+    { active: p.month === 12 && p.day >= 25 && p.day <= 29 && weekday === 2, name: "چهارشنبه‌سوری" },
+    { active: p.month === 9 && p.day === 30, name: "شب یلدا" },
+    { active: p.month === 11 && p.day === 22, name: "سالروز پیروزی انقلاب" },
+    { active: p.month === 1 && p.day === 12, name: "روز جمهوری اسلامی" },
+    { active: g.month === 1 && g.day === 1, name: "سال نو میلادی" },
+    { active: g.month === 2 && g.day === 14, name: "روز عشق" },
+    { active: g.month === 3 && g.day === 8, name: "روز جهانی زن" },
+    { active: g.month === 10 && g.day === 31, name: "هالووین" },
+    { active: g.month === 12 && g.day === 25, name: "کریسمس" },
+    { active: g.month === 11 && g.day === lastThursday + 1, name: "بلک فرایدی" },
+    { active: g.month === 12 && g.day === lastThursday + 4, name: "سایبر ماندی" }
+  ];
+  return occasions.find(item => item.active) || null;
+}
+
+function occasionPromotion() {
+  const occasion = getOccasionToday();
+  if (!occasion) return null;
+  const discountPercent = 10;
+  const lines = DATA_PACKAGES.map(gb => {
+    const regular = gb * BASE_PRICE_PER_GB;
+    const minimumSafe = gb * (COST_PER_GB + MIN_PROFIT_PER_GB);
+    const discounted = Math.max(minimumSafe, Math.round((regular * (1 - discountPercent / 100)) / 1000) * 1000);
+    return `🟣 <b>${gb} گیگ</b> | <s>${regular.toLocaleString("fa-IR")}</s>  <b>${discounted.toLocaleString("fa-IR")} تومان</b>`;
+  });
+  return `💜 <b>جشنواره ${occasion.name} در VYNOX PLUS</b> 💜
+✨ به مناسبت ${occasion.name}، تمام بسته‌ها با <b>${discountPercent}٪ تخفیف</b> ارائه می‌شوند.
+
+${lines.join("\n")}
+
+⏳ <b>اعتبار تخفیف: فقط تا پایان امروز به وقت ایران</b>
+💜 این پیشنهاد با حفظ کیفیت و پشتیبانی VynoxPlus ارائه شده است.`;
+}
+
 function morningMessage() {
   const day = Math.floor(Date.now() / 86400000);
   const daily = DAILY_MESSAGES[((day % DAILY_MESSAGES.length) + DAILY_MESSAGES.length) % DAILY_MESSAGES.length];
+  const promo = occasionPromotion();
   return `💜 <b>VYNOX PLUS</b> 💜
 
 🌷 <b>صبح بخیر!</b>
 
 ${daily}
 
-🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
+${promo ? promo + "\n\n" : ""}🟣 <b>روز فوق‌العاده‌ای داشته باشید</b> 💜`;
 }
 
-const COST_PER_GB = 5000;
+function eveningMessage() {
+  const promo = occasionPromotion();
+  return promo ? PRICE_MESSAGE + "\n\n" + promo : PRICE_MESSAGE;
+}
 
-function activePromotion(env) {
-  const gb = Number(env.PROMO_GB);
-  const price = Number(env.PROMO_PRICE);
-  const minProfitPerGb = Math.max(1000, Number(env.PROMO_MIN_PROFIT_PER_GB || 1000));
-  const safeMinimum = gb * (COST_PER_GB + minProfitPerGb);
-  const end = Date.parse(env.PROMO_END || "");
-  if (!env.PROMO_TEXT || !Number.isInteger(gb) || gb <= 0 ||
-      !Number.isFinite(price) || !Number.isFinite(safeMinimum) ||
-      price < safeMinimum || !Number.isFinite(end) || end <= Date.now()) return null;
-  const safeText = String(env.PROMO_TEXT).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return { text: safeText, gb, price, end: env.PROMO_END, profit: price - gb * COST_PER_GB };
-}
-function eveningMessage(env) {
-  const promo = activePromotion(env);
-  if (!promo) return PRICE_MESSAGE;
-  return PRICE_MESSAGE + `\n\n💜 <b>تخفیف محدود VYNOX PLUS</b> 💜
-🟣 ${promo.text}
-💜 بسته ${promo.gb} گیگابایت: <b>${promo.price.toLocaleString("fa-IR")} تومان</b>
-🟣 سود ناخالص: <b>${promo.profit.toLocaleString("fa-IR")} تومان</b>
-💜 پایان پیشنهاد: <b>${promo.end}</b>`;
-}
 async function telegram(env, method, payload) {
   if (!env.BOT_TOKEN) throw new Error("Missing BOT_TOKEN secret");
   const response = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
@@ -131,7 +169,7 @@ async function handleTelegramUpdate(request, env) {
     } else if (command === "/status") {
       await telegram(env, "sendMessage", {
         chat_id: chatId,
-        text: `✅ ربات فعال است\nکانال: ${env.CHANNEL_ID || "تنظیم نشده"}\nزمان‌بندی: هر روز ساعت ۱۰:۰۰ و ۲۰:۰۰ به وقت ایران\nتوکن: ${env.BOT_TOKEN ? "تنظیم شده" : "تنظیم نشده"}`
+        text: `✅ ربات فعال است\nکانال: ${env.CHANNEL_ID || "تنظیم نشده"}\nزمان‌بندی: هر روز ساعت ۰۸:۰۰ و ۱۸:۰۰ به وقت ایران\nتوکن: ${env.BOT_TOKEN ? "تنظیم شده" : "تنظیم نشده"}`
       });
     } else if (command === "/test") {
       await sendChannel(env, "🧪 پیام آزمایشی VynoxPlus\n\nاتصال ربات به کانال با موفقیت آزمایش شد.");
