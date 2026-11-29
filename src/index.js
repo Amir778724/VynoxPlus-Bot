@@ -79,7 +79,7 @@ function extractPriceSamples(text) {
     add(Number(m[3]), m[1], Boolean(m[2]), clean.slice(start, end));
   }
 
-  const perGb = /(?:هر\s*)?گیگ(?:ابایت)?\s*(?:[:：=|｜–—-]\s*)?(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(هزار\s*|k\s*)?(?:تومان|تومن)/gi;
+  const perGb = /هر\s*گیگ(?:ابایت)?\s*(?:[:：=|｜–—-]\s*)?(\d{1,3}(?:[,،.]\d{3})+|\d{4,8})\s*(هزار\s*|k\s*)?(?:تومان|تومن)/gi;
   for (const m of clean.matchAll(perGb)) {
     const start = Math.max(0, m.index - 35), end = Math.min(clean.length, m.index + m[0].length + 35);
     const context = clean.slice(start, end);
