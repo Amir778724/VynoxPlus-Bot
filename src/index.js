@@ -24,7 +24,6 @@ function priceMessage(unitPrice = BASE_PRICE_PER_GB) {
 }
 
 const PRICE_STATE_KEY = "current-price-per-gb";
-const PRICE_FLOOR_PER_GB = COST_PER_GB + MIN_PROFIT_PER_GB;
 const COMPETITOR_SEARCHES = ["خرید VPN حجمی قیمت گیگابایت تومان", "فروش فیلترشکن حجمی 10 گیگ قیمت تومان", "خرید کانفیگ حجم 5 گیگ 20 گیگ تومان"];
 
 function normalizeDigits(value) {
@@ -79,6 +78,7 @@ const COST_PER_GB = 5000;
 const MIN_PROFIT_PER_GB = 1000;
 const BASE_PRICE_PER_GB = 8000;
 const DATA_PACKAGES = [5, 10, 15, 20, 30, 40, 50];
+const PRICE_FLOOR_PER_GB = COST_PER_GB + MIN_PROFIT_PER_GB;
 
 function tehranCalendarParts(calendar = "gregory") {
   const formatter = new Intl.DateTimeFormat(`en-US-u-ca-${calendar}`, {
